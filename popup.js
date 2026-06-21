@@ -833,9 +833,8 @@ async function saveSyncSettings() {
   }
   
   if (!encryptKey) {
-    if (!await showConfirm('未设置加密密钥，您的数据将以明文形式存储。确定继续吗？', '安全提醒')) {
-      return;
-    }
+    showToast('请设置加密密钥以保护数据安全');
+    return;
   }
   
   // Token 变了就清除缓存的 Gist ID，后续自动重新搜索
