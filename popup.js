@@ -73,28 +73,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     // 保存同步设置
     document.getElementById('save-sync-settings').addEventListener('click', saveSyncSettings);
 
-// 在用户的所有 Gist 中查找 fastmfa_data.json
-async function findSyncGist() {
-  let page = 1;
-  while (true) {
-    const response = await fetch(`https://api.github.com/gists?per_page=100&page=${page}`, {
-      headers: {
-        'Authorization': `token ${syncSettings.githubToken}`,
-        'Accept': 'application/vnd.github.v3+json'
-      }
-    });
-    if (!response.ok) return null;
-    const gists = await response.json();
-    if (!gists.length) return null;
-    for (const gist of gists) {
-      if (gist.files[GIST_FILENAME]) {
-        return gist.id;
-      }
-    }
-    page++;
-  }
-}
-
 // 上传到云端
     document.getElementById('upload-to-cloud').addEventListener('click', uploadToCloud);
 
@@ -168,6 +146,28 @@ async function findSyncGist() {
     showToast('初始化失败: ' + error);
   }
 });
+
+// 在用户的所有 Gist 中查找 fastmfa_data.json
+async function findSyncGist() {
+  let page = 1;
+  while (true) {
+    const response = await fetch(`https://api.github.com/gists?per_page=100&page=${page}`, {
+      headers: {
+        'Authorization': `token ${syncSettings.githubToken}`,
+        'Accept': 'application/vnd.github.v3+json'
+      }
+    });
+    if (!response.ok) return null;
+    const gists = await response.json();
+    if (!gists.length) return null;
+    for (const gist of gists) {
+      if (gist.files[GIST_FILENAME]) {
+        return gist.id;
+      }
+    }
+    page++;
+  }
+}
 
 // 启动定时更新
 function startUpdateInterval() {
