@@ -1068,4 +1068,69 @@ function hideTooltip(event) {
     icon.tooltip.remove();
     icon.tooltip = null;
   }
+}
+
+// ===== Diff & Merge 工具函数 =====
+
+// 按 secret 比对 source 和 target，返回差异
+function computeDiff(source, target) {
+  const sourceMap = new Map();
+  const targetMap = new Map();
+
+  for (const item of source) sourceMap.set(item.secret, item);
+  for (const item of target) targetMap.set(item.secret, item);
+
+  const added = [];
+  const removed = [];
+  const renamed = [];
+  const unchanged = [];
+
+  for (const [secret, targetItem] of targetMap) {
+    const sourceItem = sourceMap.get(secret);
+    if (!sourceItem) {
+      added.push(targetItem);
+    } else if (sourceItem.name !== targetItem.name) {
+      renamed.push({ name: targetItem.name, oldName: sourceItem.name, secret });
+    } else {
+      unchanged.push(targetItem);
+    }
+  }
+
+  for (const [secret, sourceItem] of sourceMap) {
+    if (!targetMap.has(secret)) {
+      removed.push(sourceItem);
+    }
+  }
+
+  return { added, removed, renamed, unchanged };
+}
+
+// 将 diff 应用到 baseList，返回新数组
+function applyMerge(baseList, diff, options = {}) {
+  const removeSecrets = new Set();
+  if (options.allowRemovals !== false) {
+    for (const item of diff.removed) removeSecrets.add(item.secret);
+  }
+
+  const renameMap = new Map();
+  for (const item of diff.renamed) renameMap.set(item.secret, item.name);
+
+  const addedSecrets = new Set();
+  for (const item of diff.added) addedSecrets.add(item.secret);
+
+  const result = [];
+
+  for (const item of baseList) {
+    if (removeSecrets.has(item.secret)) continue;
+    const newName = renameMap.get(item.secret);
+    result.push(newName ? { name: newName, secret: item.secret } : item);
+  }
+
+  for (const item of diff.added) {
+    if (!addedSecrets.has(item.secret)) continue;
+    addedSecrets.delete(item.secret);
+    result.push(item);
+  }
+
+  return result;
 } 
