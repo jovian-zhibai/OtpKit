@@ -568,13 +568,13 @@ document.getElementById('import-file').addEventListener('change', async (e) => {
     
     // 验证导入的数据格式
     if (!Array.isArray(importedData)) {
-      throw new Error('无效的据格式');
+      throw new Error('无效的数据格式');
     }
     
     // 验证每个项目
     importedData.forEach(item => {
       if (!item.name || !item.secret) {
-        throw new Error('数据格式不整');
+        throw new Error('数据格式不完整');
       }
       // 验证密钥
       try {
@@ -584,14 +584,36 @@ document.getElementById('import-file').addEventListener('change', async (e) => {
       }
     });
     
-    // 确认导入
-    const confirmed = await showConfirm(`确定要导入 ${importedData.length} 个密钥吗？`);
-    if (confirmed) {
-      otpList = [...otpList, ...importedData];
-      await chrome.storage.local.set({ otpList });
-      updateOTPDisplay();
-      showToast(`成功导入 ${importedData.length} 个密钥`);
+    // Diff 对比预览
+    const diff = computeDiff(otpList, importedData);
+    const hasChanges = diff.added.length || diff.removed.length || diff.renamed.length;
+    
+    if (!hasChanges) {
+      showToast('导入的数据与现有数据一致，无需操作');
+      return;
     }
+    
+    const choice = await showDiffPanel(diff, {
+      title: '导入预览',
+      backTarget: document.getElementById('main-view'),
+      actions: [
+        { label: '增量合并', type: 'primary', value: 'merge' },
+        { label: '完全覆盖', type: 'danger', value: 'overwrite' },
+        { label: '取消', type: 'secondary', value: 'cancel' },
+      ]
+    });
+    
+    if (choice === 'cancel') return;
+    
+    if (choice === 'merge') {
+      otpList = applyMerge(otpList, diff, { allowRemovals: false });
+    } else {
+      otpList = importedData;
+    }
+    
+    await chrome.storage.local.set({ otpList });
+    updateOTPDisplay();
+    showToast(`成功导入 ${otpList.length} 个密钥`);
   } catch (error) {
     showToast('导入失败: ' + error.message, true);
   }
@@ -714,7 +736,27 @@ document.getElementById('import-uri').addEventListener('click', async () => {
     }
     
     if (imported.length > 0) {
-      otpList = [...otpList, ...imported];
+      // Diff 对比预览
+      const diff = computeDiff(otpList, imported);
+      const hasChanges = diff.added.length || diff.removed.length || diff.renamed.length;
+
+      if (!hasChanges) {
+        showToast('导入的数据与现有数据一致，无需操作');
+        return;
+      }
+
+      const choice = await showDiffPanel(diff, {
+        title: '导入预览',
+        backTarget: document.getElementById('add-view'),
+        actions: [
+          { label: '增量合并', type: 'primary', value: 'merge' },
+          { label: '取消', type: 'secondary', value: 'cancel' },
+        ]
+      });
+
+      if (choice === 'cancel') return;
+
+      otpList = applyMerge(otpList, diff, { allowRemovals: false });
       await chrome.storage.local.set({ otpList });
       updateOTPDisplay();
       
