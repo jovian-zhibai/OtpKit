@@ -804,6 +804,160 @@ input[type="text"]:focus {
   color: #e57373;
   border: 1px solid rgba(198, 40, 40, 0.3);
 }
+
+/* Diff 对比面板样式 */
+#diff-view {
+  padding: 0 16px 16px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.diff-summary {
+  padding: 10px 12px;
+  background: #333;
+  border-radius: 6px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  color: #fff;
+  border: 1px solid #444;
+}
+
+.diff-content {
+  max-height: 320px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+
+.diff-section {
+  margin-bottom: 8px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid #444;
+}
+
+.diff-section-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.diff-section-header .arrow {
+  transition: transform 0.2s;
+  font-size: 10px;
+}
+
+.diff-section-header.collapsed .arrow {
+  transform: rotate(-90deg);
+}
+
+.diff-section-body {
+  padding: 4px 0;
+}
+
+.diff-section-body.collapsed {
+  display: none;
+}
+
+.diff-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 6px 28px;
+  font-size: 13px;
+  font-family: 'SF Mono', 'Menlo', monospace;
+}
+
+.diff-item .diff-prefix {
+  font-weight: 700;
+  width: 14px;
+  flex-shrink: 0;
+}
+
+.diff-item .diff-old-name {
+  color: #888;
+  text-decoration: line-through;
+  margin: 0 4px;
+}
+
+.diff-item .diff-arrow {
+  color: #888;
+}
+
+/* 新增 - 绿色 */
+.diff-section.added { border-color: #2e7d32; }
+.diff-section.added .diff-section-header { background: rgba(46, 125, 50, 0.15); color: #81c784; }
+.diff-item.added { color: #a5d6a7; }
+.diff-item.added .diff-prefix { color: #81c784; }
+
+/* 删除 - 红色 */
+.diff-section.removed { border-color: #c62828; }
+.diff-section.removed .diff-section-header { background: rgba(198, 40, 40, 0.15); color: #e57373; }
+.diff-item.removed { color: #ef9a9a; }
+.diff-item.removed .diff-prefix { color: #e57373; }
+
+/* 重命名 - 橙色 */
+.diff-section.renamed { border-color: #e65100; }
+.diff-section.renamed .diff-section-header { background: rgba(230, 81, 0, 0.15); color: #ffb74d; }
+.diff-item.renamed { color: #ffcc80; }
+.diff-item.renamed .diff-prefix { color: #ffb74d; }
+
+/* 不变 - 灰色 */
+.diff-section.unchanged { border-color: #555; }
+.diff-section.unchanged .diff-section-header { background: rgba(85, 85, 85, 0.15); color: #999; }
+.diff-item.unchanged { color: #777; }
+
+.diff-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.diff-btn {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+}
+
+.diff-btn:hover {
+  transform: translateY(-1px);
+}
+
+.diff-btn.primary {
+  background: #2196F3;
+  color: #fff;
+}
+
+.diff-btn.primary:hover {
+  background: #1E88E5;
+}
+
+.diff-btn.danger {
+  background: #e53935;
+  color: #fff;
+}
+
+.diff-btn.danger:hover {
+  background: #c62828;
+}
+
+.diff-btn.secondary {
+  background: #444;
+  color: #ccc;
+}
+
+.diff-btn.secondary:hover {
+  background: #555;
+}
  
 /* 帮助图标样式 */
 .help-icon {

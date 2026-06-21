@@ -1133,4 +1133,105 @@ function applyMerge(baseList, diff, options = {}) {
   }
 
   return result;
+}
+
+// ===== Diff 面板 UI =====
+
+// 展示 diff 对比面板，返回 Promise 解析为 'merge' / 'overwrite' / 'cancel'
+function showDiffPanel(diff, options) {
+  return new Promise(resolve => {
+    const diffView = document.getElementById('diff-view');
+    const titleEl = document.getElementById('diff-title');
+    const summaryEl = document.getElementById('diff-summary');
+    const contentEl = document.getElementById('diff-content');
+    const actionsEl = document.getElementById('diff-actions');
+    const backBtn = document.getElementById('diff-back');
+
+    titleEl.textContent = options.title || '变化预览';
+
+    // 统计摘要
+    const parts = [];
+    if (diff.added.length) parts.push(`新增 ${diff.added.length}`);
+    if (diff.removed.length) parts.push(`删除 ${diff.removed.length}`);
+    if (diff.renamed.length) parts.push(`重命名 ${diff.renamed.length}`);
+    if (diff.unchanged.length) parts.push(`不变 ${diff.unchanged.length}`);
+    summaryEl.textContent = parts.join(' / ');
+
+    // 渲染各区块
+    contentEl.innerHTML = '';
+    const sections = [
+      { key: 'added', label: '新增', items: diff.added, cls: 'added', prefix: '+' },
+      { key: 'removed', label: '删除', items: diff.removed, cls: 'removed', prefix: '-' },
+      { key: 'renamed', label: '重命名', items: diff.renamed, cls: 'renamed', prefix: '~' },
+      { key: 'unchanged', label: '不变', items: diff.unchanged, cls: 'unchanged', prefix: '=' },
+    ];
+
+    for (const section of sections) {
+      if (!section.items.length) continue;
+
+      const sectionEl = document.createElement('div');
+      sectionEl.className = `diff-section ${section.cls}`;
+
+      const headerEl = document.createElement('div');
+      headerEl.className = 'diff-section-header collapsed';
+      headerEl.innerHTML = `<span class="arrow">▼</span> ${section.label} (${section.items.length})`;
+      headerEl.onclick = () => {
+        headerEl.classList.toggle('collapsed');
+        bodyEl.classList.toggle('collapsed');
+      };
+      sectionEl.appendChild(headerEl);
+
+      const bodyEl = document.createElement('div');
+      bodyEl.className = 'diff-section-body collapsed';
+
+      for (const item of section.items) {
+        const itemEl = document.createElement('div');
+        itemEl.className = `diff-item ${section.cls}`;
+
+        if (section.key === 'renamed') {
+          itemEl.innerHTML = `<span class="diff-prefix">${section.prefix}</span>
+            <span class="diff-old-name">${escapeHtml(item.oldName)}</span>
+            <span class="diff-arrow">→</span> ${escapeHtml(item.name)}`;
+        } else {
+          itemEl.innerHTML = `<span class="diff-prefix">${section.prefix}</span> ${escapeHtml(item.name)}`;
+        }
+        bodyEl.appendChild(itemEl);
+      }
+
+      sectionEl.appendChild(bodyEl);
+      contentEl.appendChild(sectionEl);
+    }
+
+    // 操作按钮
+    actionsEl.innerHTML = '';
+    for (const action of (options.actions || [])) {
+      const btn = document.createElement('button');
+      btn.className = `diff-btn ${action.type || 'secondary'}`;
+      btn.textContent = action.label;
+      btn.onclick = () => {
+        diffView.style.display = 'none';
+        if (options.backTarget) options.backTarget.style.display = 'block';
+        resolve(action.value);
+      };
+      actionsEl.appendChild(btn);
+    }
+
+    // 返回按钮
+    const cleanup = () => {
+      diffView.style.display = 'none';
+      if (options.backTarget) options.backTarget.style.display = 'block';
+      resolve('cancel');
+    };
+    backBtn.onclick = cleanup;
+
+    // 显示 diff 视图
+    if (options.backTarget) options.backTarget.style.display = 'none';
+    diffView.style.display = 'block';
+  });
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
 } 
