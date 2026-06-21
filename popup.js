@@ -5,6 +5,7 @@ let syncSettings = {};     // 用于存储同步设置
 let searchQuery = '';      // 当前搜索关键字（小写）
 let highlightIndex = -1;   // 键盘高亮项的索引（-1 表示无，相对于 visibleList）
 const SEARCH_THRESHOLD = 4; // token 数量 ≥ 此值才显示搜索框
+const GIST_FILENAME = 'fastmfa_data.json';
 
 // 初始化
 document.addEventListener('DOMContentLoaded', async () => {
@@ -72,7 +73,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     // 保存同步设置
     document.getElementById('save-sync-settings').addEventListener('click', saveSyncSettings);
 
-    // 上传到云端
+// 在用户的所有 Gist 中查找 fastmfa_data.json
+async function findSyncGist() {
+  let page = 1;
+  while (true) {
+    const response = await fetch(`https://api.github.com/gists?per_page=100&page=${page}`, {
+      headers: {
+        'Authorization': `token ${syncSettings.githubToken}`,
+        'Accept': 'application/vnd.github.v3+json'
+      }
+    });
+    if (!response.ok) return null;
+    const gists = await response.json();
+    if (!gists.length) return null;
+    for (const gist of gists) {
+      if (gist.files[GIST_FILENAME]) {
+        return gist.id;
+      }
+    }
+    page++;
+  }
+}
+
+// 上传到云端
     document.getElementById('upload-to-cloud').addEventListener('click', uploadToCloud);
 
     // 从云端下载
@@ -794,14 +817,6 @@ function loadSyncSettings() {
     document.getElementById('github-token').value = syncSettings.githubToken;
   }
   
-  if (syncSettings.gistId) {
-    document.getElementById('gist-id').value = syncSettings.gistId;
-  }
-  
-  if (syncSettings.gistFilename) {
-    document.getElementById('gist-filename').value = syncSettings.gistFilename;
-  }
-  
   if (syncSettings.encryptKey) {
     document.getElementById('encrypt-key').value = syncSettings.encryptKey;
   }
@@ -810,8 +825,6 @@ function loadSyncSettings() {
 // 保存同步设置
 async function saveSyncSettings() {
   const githubToken = document.getElementById('github-token').value.trim();
-  const gistId = document.getElementById('gist-id').value.trim();
-  const gistFilename = document.getElementById('gist-filename').value.trim() || 'fastmfa_data.json';
   const encryptKey = document.getElementById('encrypt-key').value.trim();
   
   if (!githubToken) {
@@ -825,20 +838,19 @@ async function saveSyncSettings() {
     }
   }
   
+  // Token 变了就清除缓存的 Gist ID，后续自动重新搜索
+  const tokenChanged = syncSettings.githubToken && syncSettings.githubToken !== githubToken;
+  
   syncSettings = {
     githubToken,
-    gistId,
-    gistFilename,
-    encryptKey
+    encryptKey,
+    gistFilename: GIST_FILENAME,
+    gistId: tokenChanged ? '' : (syncSettings.gistId || '')
   };
   
   await chrome.storage.local.set({ syncSettings });
   
-  const notification = document.createElement('div');
-  notification.className = 'copy-notification';
-  notification.textContent = '设置已保存';
-  document.body.appendChild(notification);
-  setTimeout(() => notification.remove(), 2500);
+  showToast('设置已保存');
   
   // 切换到同步标签
   document.getElementById('tab-sync').click();
@@ -855,11 +867,7 @@ function updateSyncStatus(lastSyncTime) {
     return;
   }
   
-  if (syncSettings.gistId) {
-    statusElement.textContent = '已配置同步';
-  } else {
-    statusElement.textContent = '已配置 Token，首次同步将创建 Gist';
-  }
+  statusElement.textContent = '已配置同步';
   
   if (lastSyncTime) {
     const date = new Date(lastSyncTime);
@@ -912,7 +920,12 @@ async function uploadToCloud() {
       'Content-Type': 'application/json'
     };
     
-    let gistId = syncSettings.gistId;
+        let gistId = syncSettings.gistId;
+    
+    if (!gistId) {
+      // 尝试自动搜索已有的 Gist
+      gistId = await findSyncGist();
+    }
     
     if (!gistId) {
       // 创建新的 Gist
@@ -923,7 +936,7 @@ async function uploadToCloud() {
           description: 'FastMFA Sync Data',
           public: false,
           files: {
-            [syncSettings.gistFilename]: {
+            [GIST_FILENAME]: {
               content: encryptedData
             }
           }
@@ -940,11 +953,8 @@ async function uploadToCloud() {
       // 保存 Gist ID
       syncSettings.gistId = gistId;
       await chrome.storage.local.set({ syncSettings });
-      
-      // 更新 Gist ID 输入框
-      document.getElementById('gist-id').value = gistId;
     } else {
-      // 先拉取云端数据，做 diff 对比
+      // 有 Gist ID，先拉取云端数据做 diff 对比
       let cloudData = null;
       try {
         const fetchResponse = await fetch(`https://api.github.com/gists/${gistId}`, {
@@ -953,9 +963,8 @@ async function uploadToCloud() {
         });
         if (fetchResponse.ok) {
           const gistData = await fetchResponse.json();
-          const filename = syncSettings.gistFilename;
-          if (gistData.files[filename]) {
-            cloudData = decryptData(gistData.files[filename].content, syncSettings.encryptKey);
+          if (gistData.files[GIST_FILENAME]) {
+            cloudData = decryptData(gistData.files[GIST_FILENAME].content, syncSettings.encryptKey);
           }
         }
       } catch (e) {
@@ -990,7 +999,7 @@ async function uploadToCloud() {
           headers,
           body: JSON.stringify({
             files: {
-              [syncSettings.gistFilename]: {
+              [GIST_FILENAME]: {
                 content: encryptData(uploadData, syncSettings.encryptKey)
               }
             }
@@ -1004,10 +1013,12 @@ async function uploadToCloud() {
         // 无法获取云端数据，直接覆盖
         const updateResponse = await fetch(`https://api.github.com/gists/${gistId}`, {
           method: 'PATCH',
+
+
           headers,
           body: JSON.stringify({
             files: {
-              [syncSettings.gistFilename]: {
+              [GIST_FILENAME]: {
                 content: encryptedData
               }
             }
@@ -1037,9 +1048,18 @@ async function uploadToCloud() {
 // 从云端下载
 async function downloadFromCloud() {
   try {
-    if (!syncSettings.githubToken || !syncSettings.gistId) {
-      showSyncResult(false, '请先配置 GitHub Token 和 Gist ID');
+    if (!syncSettings.githubToken) {
+      showSyncResult(false, '请先配置 GitHub Token');
       return;
+    }
+    
+    let gistId = syncSettings.gistId;
+    if (!gistId) {
+      gistId = await findSyncGist();
+      if (!gistId) {
+        showSyncResult(false, '未找到云端数据，请先上传');
+        return;
+      }
     }
     
     // 准备请求头
@@ -1049,7 +1069,7 @@ async function downloadFromCloud() {
     };
     
     // 获取 Gist 内容
-    const response = await fetch(`https://api.github.com/gists/${syncSettings.gistId}`, {
+    const response = await fetch(`https://api.github.com/gists/${gistId}`, {
       method: 'GET',
       headers
     });
@@ -1059,13 +1079,12 @@ async function downloadFromCloud() {
     }
     
     const gistData = await response.json();
-    const filename = syncSettings.gistFilename;
     
-    if (!gistData.files[filename]) {
-      throw new Error(`Gist 中未找到文件: ${filename}`);
+    if (!gistData.files[GIST_FILENAME]) {
+      throw new Error(`Gist 中未找到文件: ${GIST_FILENAME}`);
     }
     
-    const encryptedData = gistData.files[filename].content;
+    const encryptedData = gistData.files[GIST_FILENAME].content;
     
     try {
       // 尝试解密数据
@@ -1106,6 +1125,12 @@ async function downloadFromCloud() {
       // 记录同步时间
       const lastSyncTime = Date.now();
       await chrome.storage.local.set({ lastSyncTime });
+      
+      // 缓存 Gist ID
+      if (!syncSettings.gistId) {
+        syncSettings.gistId = gistId;
+        await chrome.storage.local.set({ syncSettings });
+      }
       
       // 更新同步状态
       updateSyncStatus(lastSyncTime);
