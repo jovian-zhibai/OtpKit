@@ -425,7 +425,7 @@ function updateOTPDisplay() {
         
         // 删除处理
         menu.querySelector('.delete').addEventListener('click', async () => {
-          if (await showConfirm('确定要删除这个密钥吗？')) {
+          if (await showConfirm('确定要删除这个密钥吗？', '删除确认')) {
             deleteSecret(originalIndex);
           }
           menu.remove();
@@ -623,9 +623,10 @@ document.getElementById('import-file').addEventListener('change', async (e) => {
 });
 
 // 自定义确认弹框（替代原生 confirm）
-function showConfirm(message) {
+function showConfirm(message, title) {
   return new Promise(resolve => {
     const overlay = document.getElementById('import-confirm');
+    document.getElementById('confirm-title').textContent = title || '确认';
     document.getElementById('import-confirm-msg').textContent = message;
     overlay.style.display = 'flex';
 
@@ -819,7 +820,7 @@ async function saveSyncSettings() {
   }
   
   if (!encryptKey) {
-    if (!await showConfirm('未设置加密密钥，您的数据将以明文形式存储。确定继续吗？')) {
+    if (!await showConfirm('未设置加密密钥，您的数据将以明文形式存储。确定继续吗？', '安全提醒')) {
       return;
     }
   }
