@@ -969,22 +969,47 @@ async function downloadFromCloud() {
     try {
       // 尝试解密数据
       const decryptedData = decryptData(encryptedData, syncSettings.encryptKey);
+      const localData = otpList;
       
-      // 确认覆盖本地数据
-      if (await showConfirm(`确定要从云端下载并覆盖本地数据吗？将导入 ${decryptedData.length} 个密钥。`)) {
-        otpList = decryptedData;
-        await chrome.storage.local.set({ otpList });
-        updateOTPDisplay();
-        
-        // 记录同步时间
-        const lastSyncTime = Date.now();
-        await chrome.storage.local.set({ lastSyncTime });
-        
-        // 更新同步状态
-        updateSyncStatus(lastSyncTime);
-        
-        showSyncResult(true, `成功从云端下载了 ${decryptedData.length} 个密钥`);
+      // 计算差异
+      const diff = computeDiff(localData, decryptedData);
+      const hasChanges = diff.added.length || diff.removed.length || diff.renamed.length;
+      
+      if (!hasChanges) {
+        showSyncResult(true, '云端数据与本地数据一致，无需下载');
+        return;
       }
+      
+      // 显示 diff 面板，让用户选择操作
+      const choice = await showDiffPanel(diff, {
+        title: '云端对比',
+        backTarget: document.getElementById('sync-view'),
+        actions: [
+          { label: '增量合并', type: 'primary', value: 'merge' },
+          { label: '完全覆盖', type: 'danger', value: 'overwrite' },
+          { label: '取消', type: 'secondary', value: 'cancel' },
+        ]
+      });
+      
+      if (choice === 'cancel') return;
+      
+      if (choice === 'merge') {
+        otpList = applyMerge(localData, diff);
+      } else {
+        otpList = decryptedData;
+      }
+      
+      await chrome.storage.local.set({ otpList });
+      updateOTPDisplay();
+      
+      // 记录同步时间
+      const lastSyncTime = Date.now();
+      await chrome.storage.local.set({ lastSyncTime });
+      
+      // 更新同步状态
+      updateSyncStatus(lastSyncTime);
+      
+      showSyncResult(true, `成功从云端下载了 ${otpList.length} 个密钥`);
     } catch (decryptError) {
       throw new Error(`解密数据失败，请检查加密密钥是否正确: ${decryptError.message}`);
     }
