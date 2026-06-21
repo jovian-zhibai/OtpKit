@@ -901,21 +901,79 @@ async function uploadToCloud() {
       // 更新 Gist ID 输入框
       document.getElementById('gist-id').value = gistId;
     } else {
-      // 更新现有 Gist
-      const updateResponse = await fetch(`https://api.github.com/gists/${gistId}`, {
-        method: 'PATCH',
-        headers,
-        body: JSON.stringify({
-          files: {
-            [syncSettings.gistFilename]: {
-              content: encryptedData
-            }
+      // 先拉取云端数据，做 diff 对比
+      let cloudData = null;
+      try {
+        const fetchResponse = await fetch(`https://api.github.com/gists/${gistId}`, {
+          method: 'GET',
+          headers: { 'Authorization': headers['Authorization'], 'Accept': headers['Accept'] }
+        });
+        if (fetchResponse.ok) {
+          const gistData = await fetchResponse.json();
+          const filename = syncSettings.gistFilename;
+          if (gistData.files[filename]) {
+            cloudData = decryptData(gistData.files[filename].content, syncSettings.encryptKey);
           }
-        })
-      });
+        }
+      } catch (e) {
+        // 拉取失败继续上传（例如网络问题）
+      }
       
-      if (!updateResponse.ok) {
-        throw new Error(`更新 Gist 失败: ${updateResponse.status} ${updateResponse.statusText}`);
+      if (cloudData && Array.isArray(cloudData)) {
+        const diff = computeDiff(cloudData, otpList);
+        const hasChanges = diff.added.length || diff.removed.length || diff.renamed.length;
+        
+        if (!hasChanges) {
+          showSyncResult(true, '本地数据与云端一致，无需上传');
+          return;
+        }
+        
+        const choice = await showDiffPanel(diff, {
+          title: '上传预览',
+          backTarget: document.getElementById('sync-view'),
+          actions: [
+            { label: '增量推送', type: 'primary', value: 'merge' },
+            { label: '完全覆盖', type: 'danger', value: 'overwrite' },
+            { label: '取消', type: 'secondary', value: 'cancel' },
+          ]
+        });
+        
+        if (choice === 'cancel') return;
+        
+        const uploadData = choice === 'merge' ? applyMerge(cloudData, diff) : otpList;
+        
+        const updateResponse = await fetch(`https://api.github.com/gists/${gistId}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({
+            files: {
+              [syncSettings.gistFilename]: {
+                content: encryptData(uploadData, syncSettings.encryptKey)
+              }
+            }
+          })
+        });
+        
+        if (!updateResponse.ok) {
+          throw new Error(`更新 Gist 失败: ${updateResponse.status} ${updateResponse.statusText}`);
+        }
+      } else {
+        // 无法获取云端数据，直接覆盖
+        const updateResponse = await fetch(`https://api.github.com/gists/${gistId}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({
+            files: {
+              [syncSettings.gistFilename]: {
+                content: encryptedData
+              }
+            }
+          })
+        });
+        
+        if (!updateResponse.ok) {
+          throw new Error(`更新 Gist 失败: ${updateResponse.status} ${updateResponse.statusText}`);
+        }
       }
     }
     
