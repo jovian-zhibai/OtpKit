@@ -16,7 +16,7 @@ FastMFA 是一个快速、安全的 TOTP 双因素认证 Chrome 扩展。
 
 1. 从 Chrome 网上应用店安装（暂不支持）
 2. 手动安装
-   - 下载代码 https://github.com/SoulChildTc/FastMFA/archive/refs/heads/main.zip
+   - 下载代码 https://github.com/jovian-zhibai/FastMFA/archive/refs/heads/main.zip
    - 解压后在 Chrome 地址栏打开 `chrome://extensions/`
    - 开启页面右侧的 `开发者模式`
    - 点击页面左侧的 `加载已解压的扩展程序`

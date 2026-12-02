@@ -37,7 +37,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // 添加标题点击跳转功能
     document.getElementById('repo-link').addEventListener('click', (e) => {
       e.preventDefault();
-      chrome.tabs.create({ url: 'https://github.com/SoulChildTc/FastMFA' });
+      chrome.tabs.create({ url: 'https://github.com/jovian-zhibai/FastMFA' });
     });
 
     // 添加云同步功能
