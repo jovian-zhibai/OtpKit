@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "OtpKit — 本地 TOTP 验证码",
   "version": "1.5",
-  "description": "纯本地的一次性验证码（TOTP）工具，密钥只存在扩展存储里，不联网、不同步。",
+  "description": "本地生成 TOTP 验证码，默认不联网；可选用 AES 密文同步到你自己的私有 Gist。",
   "permissions": [
     "storage",
     "clipboardRead"
