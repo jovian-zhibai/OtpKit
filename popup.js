@@ -37,7 +37,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // 添加标题点击跳转功能
     document.getElementById('repo-link').addEventListener('click', (e) => {
       e.preventDefault();
-      chrome.tabs.create({ url: 'https://github.com/jovian-zhibai/FastMFA' });
+      chrome.tabs.create({ url: 'https://github.com/jovian-zhibai/OtpKit' });
     });
 
     // 添加云同步功能
@@ -932,7 +932,7 @@ async function uploadToCloud() {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          description: 'FastMFA Sync Data',
+          description: 'OtpKit Sync Data',
           public: false,
           files: {
             [GIST_FILENAME]: {

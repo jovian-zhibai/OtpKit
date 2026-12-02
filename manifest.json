@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "FastMFA",
-  "version": "1.4",
-  "description": "快速、安全的 TOTP 双因素认证工具",
+  "name": "OtpKit — 本地 TOTP 验证码",
+  "version": "1.5",
+  "description": "纯本地的一次性验证码（TOTP）工具，密钥只存在扩展存储里，不联网、不同步。",
   "permissions": [
     "storage",
     "clipboardRead"
@@ -15,5 +15,6 @@
   },
   "icons": {
     "128": "icons/icon128.png"
-  }
+  },
+  "short_name": "OtpKit"
 }
